@@ -1,0 +1,91 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+env:
+  ZONE: asia-south2-b
+  INSTANCE: instance-20260917-055807
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --prefix backend
+      - run: npm run lint --prefix backend
+      - run: npm test --prefix backend
+      - run: npm install --prefix frontend
+      - run: npm run build --prefix frontend
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r india-bot/requirements.txt && python -m py_compile india-bot/bot.py
+
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy vulnerability scan (report)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+
+  build-push:
+    needs: [test, scan]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: bcs-algo-frontend
+            context: ./frontend
+          - image: bcs-algo-backend
+            context: ./backend
+          - image: bcs-algo-bot
+            context: ./india-bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:latest
+
+  deploy:
+    needs: [build-push]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Copy files to VM over IAP
+        run: |
+          gcloud compute scp Caddyfile docker-compose.yml deploy.sh ${{ env.INSTANCE }}:/tmp/ --zone ${{ env.ZONE }} --tunnel-through-iap
+      - name: Deploy on VM
+        run: |
+          gcloud compute ssh ${{ env.INSTANCE }} --zone ${{ env.ZONE }} --tunnel-through-iap \
+            --command "sudo mkdir -p /opt/bcs-algo && sudo mv /tmp/Caddyfile /tmp/docker-compose.yml /tmp/deploy.sh /opt/bcs-algo/ && sudo bash /opt/bcs-algo/deploy.sh ${{ github.sha }}"
+      - name: Health gate
+        run: bash scripts/health_gate.sh

@@ -1,0 +1,7 @@
+tasks:
+  - id: BCS-101
+    task: "Add GET /api/summary endpoint to backend returning signal counts, with a node:test unit test"
+  - id: BCS-102
+    task: "Show bot tick count and last signal time in the frontend dashboard header"
+  - id: BCS-103
+    task: "Add a /api/trades endpoint that returns the last 10 paper trades from MongoDB"

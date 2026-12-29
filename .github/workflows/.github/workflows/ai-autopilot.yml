@@ -1,0 +1,80 @@
+name: ai-autopilot
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "One-line task for MiMo Code Assist"
+        required: false
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: ai-autopilot
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'ai-task')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve task
+        id: task
+        uses: actions/github-script@v7
+        with:
+          script: |
+            let task = '';
+            if (context.eventName === 'issues') {
+              task = context.payload.issue.title;
+            } else if (context.payload.inputs && context.payload.inputs.task) {
+              task = context.payload.inputs.task;
+            } else {
+              const fs = require('fs');
+              const yml = fs.readFileSync('ai-backlog.yml', 'utf8');
+              const m = yml.match(/task:\s*"([^"]+)"/);
+              task = m ? m[1] : '';
+            }
+            core.setOutput('task', task);
+            if (!task) { core.info('no task found'); }
+
+      - name: Run MiMo Code Assist agent
+        if: steps.task.outputs.task != ''
+        env:
+          MIMO_API_KEY: ${{ secrets.MIMO_API_KEY }}
+          TASK: ${{ steps.task.outputs.task }}
+        run: |
+          if [ -z "$MIMO_API_KEY" ]; then
+            echo "MIMO_API_KEY not set - skipping agent run"; exit 0
+          fi
+          # Install + invoke your MiMo Code Assist CLI here. Example shape:
+          #   npx @mimo/code-assist run --task "$TASK" --max-steps 40 \
+          #     --rules "Edit frontend/ backend/ india-bot only. Run tests. Minimal diffs."
+          echo "agent would run task: $TASK"
+
+      - name: Commit, push, open PR with auto-merge
+        if: steps.task.outputs.task != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then echo "no changes - nothing to do"; exit 0; fi
+          BRANCH="ai/task-${GITHUB_RUN_ID}"
+          git config user.name "mimo-autopilot[bot]"
+          git config user.email "mimo-autopilot@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add -A
+          git commit -m "ai: ${{ steps.task.outputs.task }}
+
+Co-Authored-By: MiMo Code Assist"
+          git push origin "$BRANCH"
+          gh pr create --title "ai: ${{ steps.task.outputs.task }}" --body "Automated task from run ${GITHUB_RUN_ID}."
+          gh pr merge --auto --squash || true

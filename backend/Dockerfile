@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 COPY server.js ./
+COPY src ./src
+COPY autoTrader.js ./
 USER node
 EXPOSE 5000
 CMD ["node", "server.js"]

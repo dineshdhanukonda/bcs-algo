@@ -1,4 +1,3 @@
-// Upstox API v2 adapter with full OAuth flow.
 const BASE = 'https://api.upstox.com/v2';
 const DEFAULT_REDIRECT = 'https://bcs-algo.34-131-84-148.sslip.io/broker/callback';
 let creds = null;
@@ -30,7 +29,7 @@ async function connect(credentials) {
   }
   try {
     const r = await fetch(BASE + '/user/profile', { headers: { Authorization: 'Bearer ' + accessToken } });
-    if (!r.ok) return { ok: false, message: 'Upstox auth failed (' + r.status + ') - token expired or invalid. Access tokens expire daily; regenerate via login flow.' };
+    if (!r.ok) return { ok: false, message: 'Upstox auth failed (' + r.status + ') - token expired or invalid. Regenerate via login flow.' };
     return { ok: true, message: 'Upstox connected - LIVE NSE data active' };
   } catch (e) { return { ok: false, message: 'Upstox connection error: ' + e.message }; }
 }
@@ -59,6 +58,9 @@ async function quote(symbol) {
   } catch { return null; }
 }
 
+const INTERVAL = { '1m': '1minute', '5m': '5minute', '15m': '15minute', '1h': '30minute', '1D': 'day' };
+const IVMS = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 1800000, '1D': 86400000 };
+
 async function candles(symbol, tf, n) {
   if (!accessToken) return [];
   const key = KEYMAP[symbol] || ('NSE_EQ|' + symbol);
@@ -66,13 +68,11 @@ async function candles(symbol, tf, n) {
   const auth = { Authorization: 'Bearer ' + accessToken };
   try {
     let all = [];
-    // 1) today's intraday candles (live session)
     const r1 = await fetch(BASE + '/historical-candle/intraday/' + encodeURIComponent(key) + '/' + iv, { headers: auth });
     const j1 = await r1.json();
     if (j1.data && j1.data.candles) {
       all = j1.data.candles.map(x => ({ t: new Date(x[0]).getTime(), o: x[1], h: x[2], l: x[3], c: x[4], v: x[5] }));
     }
-    // 2) backfill previous days if we need more
     if (all.length < n) {
       const to = new Date(); const from = new Date(Date.now() - 5 * 86400e3);
       const fmt = d => d.toISOString().slice(0, 10);
@@ -82,12 +82,11 @@ async function candles(symbol, tf, n) {
       const seen = new Set(all.map(c => c.t));
       all = all.concat(hist.filter(c => !seen.has(c.t)));
     }
-    // 3) merge the live quote into the forming candle so the chart moves in real time
     const q = await quote(symbol);
     all.sort((a, b) => a.t - b.t);
     if (q && all.length) {
       const last = all[all.length - 1];
-      const ivMs = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 1800000, '1D': 86400000 }[tf] || 300000;
+      const ivMs = IVMS[tf] || 300000;
       const nowBucket = Math.floor(Date.now() / ivMs) * ivMs;
       if (nowBucket > last.t) {
         all.push({ t: nowBucket, o: q.price, h: q.price, l: q.price, c: q.price, v: 0 });

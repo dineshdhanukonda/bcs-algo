@@ -1,4 +1,3 @@
-// Pure indicator math — same formulas Pine Script uses.
 export function sma(v, len) {
   const out = [];
   for (let i = 0; i < v.length; i++) {
@@ -7,47 +6,27 @@ export function sma(v, len) {
   }
   return out;
 }
-
 export function ema(v, len) {
   const k = 2 / (len + 1); const out = [];
   v.forEach((x, i) => out.push(i === 0 ? x : x * k + out[i - 1] * (1 - k)));
   return out;
 }
-
-export function wma(v, len) {
-  const out = []; const denom = (len * (len + 1)) / 2;
-  for (let i = 0; i < v.length; i++) {
-    if (i < len - 1) { out.push(null); continue; }
-    let s = 0;
-    for (let j = 0; j < len; j++) s += v[i - j] * (len - j);
-    out.push(s / denom);
-  }
-  return out;
-}
-
 export function rsi(v, len = 14) {
   const out = new Array(v.length).fill(null);
   let g = 0, l = 0;
   for (let i = 1; i < v.length; i++) {
     const d = v[i] - v[i - 1];
     if (i <= len) { d >= 0 ? g += d : l -= d; if (i === len) { g /= len; l /= len; out[i] = 100 - 100 / (1 + g / (l || 1e-9)); } }
-    else {
-      g = (g * (len - 1) + Math.max(d, 0)) / len;
-      l = (l * (len - 1) + Math.max(-d, 0)) / len;
-      out[i] = 100 - 100 / (1 + g / (l || 1e-9));
-    }
+    else { g = (g * (len - 1) + Math.max(d, 0)) / len; l = (l * (len - 1) + Math.max(-d, 0)) / len; out[i] = 100 - 100 / (1 + g / (l || 1e-9)); }
   }
   return out;
 }
-
 export function macd(v, fast = 12, slow = 26, sig = 9) {
   const f = ema(v, fast), s = ema(v, slow);
   const line = f.map((x, i) => x - s[i]);
   const signal = ema(line, sig);
-  const hist = line.map((x, i) => x - signal[i]);
-  return { line, signal, hist };
+  return { line, signal, hist: line.map((x, i) => x - signal[i]) };
 }
-
 export function bollinger(v, len = 20, mult = 2) {
   const mid = sma(v, len); const up = [], lo = [];
   for (let i = 0; i < v.length; i++) {
@@ -59,15 +38,12 @@ export function bollinger(v, len = 20, mult = 2) {
   }
   return { mid, up, lo };
 }
-
 export function vwap(candles) {
   let pv = 0, vv = 0;
   return candles.map(c => { const tp = (c.h + c.l + c.c) / 3; pv += tp * c.v; vv += c.v; return vv ? pv / vv : tp; });
 }
-
 export function atr(candles, len = 14) {
-  const out = new Array(candles.length).fill(null);
-  let prev = null;
+  const out = new Array(candles.length).fill(null); let prev = null;
   for (let i = 1; i < candles.length; i++) {
     const c = candles[i], p = candles[i - 1];
     const tr = Math.max(c.h - c.l, Math.abs(c.h - p.c), Math.abs(c.l - p.c));
@@ -76,7 +52,6 @@ export function atr(candles, len = 14) {
   }
   return out;
 }
-
 export function supertrend(candles, period = 10, mult = 3) {
   const a = atr(candles, period);
   const out = []; let dir = 1, prevUp = null, prevDn = null;
@@ -94,7 +69,6 @@ export function supertrend(candles, period = 10, mult = 3) {
   }
   return out;
 }
-
 export function stochastic(candles, kLen = 14, dLen = 3) {
   const k = candles.map((c, i) => {
     if (i < kLen - 1) return null;
@@ -102,10 +76,8 @@ export function stochastic(candles, kLen = 14, dLen = 3) {
     const hh = Math.max(...w.map(x => x.h)), ll = Math.min(...w.map(x => x.l));
     return hh === ll ? 50 : ((c.c - ll) / (hh - ll)) * 100;
   });
-  const d = sma(k.map(x => x ?? 50), dLen);
-  return { k, d };
+  return { k, d: sma(k.map(x => x ?? 50), dLen) };
 }
-
 export function adx(candles, len = 14) {
   const plusDM = [0], minusDM = [0], tr = [0];
   for (let i = 1; i < candles.length; i++) {
@@ -129,7 +101,6 @@ export function adx(candles, len = 14) {
   });
   return sma(dx.map(x => x ?? 0), len);
 }
-
 export function ichimoku(candles) {
   const hh = (s, e) => Math.max(...candles.slice(s, e).map(c => c.h));
   const ll = (s, e) => Math.min(...candles.slice(s, e).map(c => c.l));
@@ -142,24 +113,24 @@ export function ichimoku(candles) {
   }
   return { conv, base, spanA, spanB };
 }
-
 export function pivotPoints(c) {
   const p = (c.h + c.l + c.c) / 3;
   return { p, r1: 2 * p - c.l, s1: 2 * p - c.h, r2: p + (c.h - c.l), s2: p - (c.h - c.l) };
 }
 
-export const INDICATOR_LIST = [
-  { id: 'ema9', name: 'EMA 9', pane: 'main' },
-  { id: 'ema21', name: 'EMA 21', pane: 'main' },
-  { id: 'sma50', name: 'SMA 50', pane: 'main' },
-  { id: 'vwap', name: 'VWAP', pane: 'main' },
-  { id: 'bb', name: 'Bollinger Bands', pane: 'main' },
-  { id: 'supertrend', name: 'Supertrend', pane: 'main' },
-  { id: 'ichimoku', name: 'Ichimoku Cloud', pane: 'main' },
-  { id: 'rsi', name: 'RSI 14', pane: 'sub' },
-  { id: 'macd', name: 'MACD', pane: 'sub' },
-  { id: 'stoch', name: 'Stochastic', pane: 'sub' },
-  { id: 'adx', name: 'ADX', pane: 'sub' },
-  { id: 'atr', name: 'ATR 14', pane: 'sub' },
-  { id: 'volume', name: 'Volume', pane: 'sub' }
-];
+// Indicator definitions WITH customizable settings (defaults users can edit in the UI)
+export const INDICATORS = {
+  ema9:       { name: 'EMA',        pane: 'main', color: '#2962ff', params: { length: 9 },    kind: 'ema' },
+  ema21:      { name: 'EMA',        pane: 'main', color: '#f7b924', params: { length: 21 },   kind: 'ema' },
+  sma50:      { name: 'SMA',        pane: 'main', color: '#ab47bc', params: { length: 50 },   kind: 'sma' },
+  vwap:       { name: 'VWAP',       pane: 'main', color: '#26a69a', params: {},               kind: 'vwap' },
+  bb:         { name: 'Bollinger',  pane: 'main', color: '#5fa8d3', params: { length: 20, mult: 2 }, kind: 'bb' },
+  supertrend: { name: 'Supertrend', pane: 'main', color: '#26a69a', params: { period: 10, mult: 3 }, kind: 'supertrend' },
+  ichimoku:   { name: 'Ichimoku',   pane: 'main', color: '#81c784', params: {},               kind: 'ichimoku' },
+  rsi:        { name: 'RSI',        pane: 'sub',  color: '#ab47bc', params: { length: 14 },   kind: 'rsi' },
+  macd:       { name: 'MACD',       pane: 'sub',  color: '#2962ff', params: { fast: 12, slow: 26, signal: 9 }, kind: 'macd' },
+  stoch:      { name: 'Stochastic', pane: 'sub',  color: '#2962ff', params: { k: 14, d: 3 },  kind: 'stoch' },
+  adx:        { name: 'ADX',        pane: 'sub',  color: '#26a69a', params: { length: 14 },   kind: 'adx' },
+  atr:        { name: 'ATR',        pane: 'sub',  color: '#f7b924', params: { length: 14 },   kind: 'atr' },
+  volume:     { name: 'Volume',     pane: 'sub',  color: '#787b86', params: {},               kind: 'volume' }
+};

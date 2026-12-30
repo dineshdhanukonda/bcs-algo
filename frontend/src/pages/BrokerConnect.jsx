@@ -5,7 +5,8 @@ const BROKERS = [
   { id: 'kite', name: 'Zerodha Kite Connect', cost: '₹2,000/mo API', fields: ['access_token', 'api_key'], note: 'Daily access token from developers.kite.trade, or api_key + access_token pair.' },
   { id: 'upstox', name: 'Upstox API v2', cost: 'Free API', fields: ['access_token'], note: 'Easiest: paste a daily access token. Or use the Login button below for the full OAuth flow.', oauth: true },
   { id: 'dhan', name: 'Dhan HQ API', cost: 'Free API', fields: ['client_id', 'access_token'], note: 'Free with Dhan account. dhanhq.co → DhanHQ API' },
-  { id: 'fyers', name: 'Fyers API v3', cost: 'Free API', fields: ['app_id', 'access_token'], note: 'Free with Fyers account. myapi.fyers.in' }
+  { id: 'fyers', name: 'Fyers API v3', cost: 'Free API', fields: ['app_id', 'access_token'], note: 'Free with Fyers account. myapi.fyers.in' },
+  { id: 'twelvedata', name: 'Twelve Data (Global)', cost: 'Free tier', fields: ['api_key'], note: 'XAUUSD/Gold, crude, BTC, US indices & stocks live. Free key at twelvedata.com/register' }
 ];
 
 export default function BrokerConnect() {

@@ -92,7 +92,12 @@ export default function TerminalPro() {
             <span style={{ fontSize: 17, fontWeight: 800, color: C.textBright }}>{symbol}</span>
             <span style={{ fontSize: 17, fontWeight: 700, color: up ? C.green : C.red, ...num }}>{q.price ? inr(q.price) : '—'}</span>
             <span style={{ color: up ? C.green : C.red, fontSize: 13, fontWeight: 600, ...num }}>{q.chg !== undefined ? pct(q.chg) : ''}</span>
-            {feed && <span style={{ ...S.badge(feed.live ? C.green : C.amber), marginLeft: 4 }}>{feed.live ? '● LIVE · ' + feed.provider.toUpperCase() : '● SIMULATED'}</span>}
+            {feed && feed.market && !feed.market.open && !['GOLD', 'CRUDE', 'BTC-USD', 'S&P 500', 'NASDAQ', 'DAX', 'NIKKEI', 'AAPL', 'NVDA', 'TSLA'].includes(symbol) && (
+            <div style={{ background: 'rgba(247,185,36,0.08)', border: `1px solid ${C.amber}`, borderRadius: 8, padding: '8px 14px', marginBottom: 10, fontSize: 12, color: C.amber }}>
+            NSE market is {feed.market.session.toLowerCase()} — {feed.market.reason}. Live Indian data resumes at 9:15 AM IST.
+            Prices shown are the last available {feed.live ? 'broker' : 'simulated'} data. Global instruments (GOLD, BTC, US indices) trade nearly 24h and show live data when the global feed is connected.
+            </div>
+          )}
           </div>
           <div style={{ display: 'flex', gap: 5 }}>
             {TFS.map(t => <button key={t} style={S.btn(tf === t)} onClick={() => setTf(t)}>{t}</button>)}

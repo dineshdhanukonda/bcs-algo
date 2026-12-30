@@ -1,41 +1,33 @@
 const UNIVERSE = {
-  'India Indices': [
-    { symbol: 'NIFTY 50', base: 24500, vol: 0.004 },
-    { symbol: 'BANKNIFTY', base: 52200, vol: 0.005 },
-    { symbol: 'SENSEX', base: 80800, vol: 0.004 },
-    { symbol: 'INDIA VIX', base: 14.2, vol: 0.02 }
+  'INDIA INDICES': [
+    { symbol: 'NIFTY 50', name: 'Nifty 50', global: false },
+    { symbol: 'BANKNIFTY', name: 'Bank Nifty', global: false },
+    { symbol: 'SENSEX', name: 'Sensex', global: false },
+    { symbol: 'INDIA VIX', name: 'India VIX', global: false }
   ],
-  'India Stocks': [
-    { symbol: 'RELIANCE', base: 2950, vol: 0.006 },
-    { symbol: 'TCS', base: 4100, vol: 0.005 },
-    { symbol: 'INFY', base: 1880, vol: 0.006 },
-    { symbol: 'HDFCBANK', base: 1640, vol: 0.005 },
-    { symbol: 'ICICIBANK', base: 1240, vol: 0.005 },
-    { symbol: 'SBIN', base: 830, vol: 0.007 }
+  'INDIA STOCKS': [
+    { symbol: 'RELIANCE', name: 'Reliance Industries', global: false },
+    { symbol: 'TCS', name: 'Tata Consultancy Services', global: false },
+    { symbol: 'INFY', name: 'Infosys', global: false },
+    { symbol: 'HDFCBANK', name: 'HDFC Bank', global: false },
+    { symbol: 'ICICIBANK', name: 'ICICI Bank', global: false },
+    { symbol: 'SBIN', name: 'State Bank of India', global: false }
   ],
-  'India F&O (paper)': [
-    { symbol: 'NIFTY FUT', base: 24580, vol: 0.004 },
-    { symbol: 'BANKNIFTY FUT', base: 52350, vol: 0.005 },
-    { symbol: 'NIFTY 24500 CE', base: 180, vol: 0.05 },
-    { symbol: 'NIFTY 24500 PE', base: 165, vol: 0.05 }
+  'INDIA F&O ': [
+    { symbol: 'NIFTY FUT', name: 'Nifty Futures ', global: false },
+    { symbol: 'BANKNIFTY FUT', name: 'BankNifty Futures ', global: false },
+    { symbol: 'NIFTY 24500 CE', name: 'Nifty CE (paper, simulated premium)', global: false },
+    { symbol: 'NIFTY 24500 PE', name: 'Nifty PE (paper, simulated premium)', global: false }
   ],
-  'US Markets': [
-    { symbol: 'S&P 500', base: 5900, vol: 0.003 },
-    { symbol: 'NASDAQ', base: 19400, vol: 0.004 },
-    { symbol: 'AAPL', base: 245, vol: 0.006 },
-    { symbol: 'NVDA', base: 140, vol: 0.012 },
-    { symbol: 'TSLA', base: 420, vol: 0.011 }
-  ],
-  'Global': [
-    { symbol: 'DAX', base: 19500, vol: 0.004 },
-    { symbol: 'NIKKEI', base: 39000, vol: 0.005 },
-    { symbol: 'BTC-USD', base: 97000, vol: 0.012 },
-    { symbol: 'GOLD', base: 2650, vol: 0.004 },
-    { symbol: 'CRUDE', base: 73, vol: 0.009 }
+  'GLOBAL (24H, live with global feed)': [
+    { symbol: 'GOLD', name: 'Gold / XAUUSD', global: true },
+    { symbol: 'CRUDE', name: 'Crude Oil WTI', global: true },
+    { symbol: 'BTC-USD', name: 'Bitcoin / USD', global: true },
+    { symbol: 'S&P 500', name: 'S&P 500', global: true },
+    { symbol: 'NASDAQ', name: 'NASDAQ Composite', global: true },
+    { symbol: 'AAPL', name: 'Apple Inc', global: true },
+    { symbol: 'NVDA', name: 'NVIDIA', global: true },
+    { symbol: 'TSLA', name: 'Tesla', global: true }
   ]
 };
-
-const FLAT = Object.values(UNIVERSE).flat();
-const bySymbol = Object.fromEntries(FLAT.map(s => [s.symbol, s]));
-
-module.exports = { UNIVERSE, FLAT, bySymbol };
+module.exports = { UNIVERSE };

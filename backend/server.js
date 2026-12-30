@@ -50,18 +50,17 @@ app.get('/api/broker/upstox/login-url', (req, res) => {
 });
 
 app.get('/api/quote/:symbol', async (req, res) => {
-  const f = feeds.getFeed();
-  if (f.live) { try { const q = await f.quote(req.params.symbol); if (q) return res.json(q); } catch {} }
-  res.json(engine.quote(req.params.symbol));
+  try { res.json(await feeds.quote(req.params.symbol)); }
+  catch { res.json(engine.quote(req.params.symbol)); }
 });
 
 app.get('/api/candles/:symbol', async (req, res) => {
   const tf = req.query.tf || '5m';
   const n = Math.min(400, parseInt(req.query.n) || 200);
-  const f = feeds.getFeed();
-  if (f.live && f.candles) { try { const c = await f.candles(req.params.symbol, tf, n); if (c?.length) return res.json({ candles: c }); } catch {} }
-  const st = engine.state[req.params.symbol];
-  res.json({ symbol: req.params.symbol, tf, candles: st && st.candles[tf] ? st.candles[tf].slice(-n) : [] });
+  try {
+    const c = await feeds.candles(req.params.symbol, tf, n);
+    res.json({ symbol: req.params.symbol, tf, candles: c, market: require('./src/markethours').status() });
+  } catch { res.json({ symbol: req.params.symbol, tf, candles: [] }); }
 });
 
 app.get('/api/orderflow/:symbol', (req, res) => res.json(engine.orderflow(req.params.symbol)));

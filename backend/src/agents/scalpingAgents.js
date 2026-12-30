@@ -120,6 +120,7 @@ function validationAgent(ind) {
   return { name, signal: 'NO TRADE', score: Math.max(buys, sells) * 2 + 2, reason: `WAIT FOR CONFIRMATION — ${buys} BUY vs ${sells} SELL votes. Reject unclear conditions; never manufacture a trade.`, invalidation: '—' };
 }
 
+
 function runScalping() {
   const ind5 = indicators('NIFTY 50', '5m');
   const ind15 = indicators('NIFTY 50', '15m');

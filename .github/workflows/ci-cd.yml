@@ -20,17 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with:
+          node-version: 20
       - run: npm install --prefix backend
       - run: npm run lint --prefix backend
       - run: npm test --prefix backend
       - run: npm install --prefix frontend
       - run: npm run build --prefix frontend
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
+        with:
+          python-version: "3.12"
       - run: pip install -r india-bot/requirements.txt && python -m py_compile india-bot/bot.py
 
-      scan:
+  scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +46,7 @@ jobs:
           sudo apt-get install -y -qq trivy
           trivy --version
           trivy fs --severity CRITICAL,HIGH --exit-code 0 --ignore-unfixed --scanners vuln . | tail -40
-          
+
   build-push:
     needs: [test, scan]
     runs-on: ubuntu-latest

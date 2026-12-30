@@ -52,23 +52,52 @@ async function quote(symbol) {
     const r = await fetch(BASE + '/market-quote/quotes?instrument_key=' + encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + accessToken } });
     const j = await r.json();
     const q = j.data && Object.values(j.data)[0];
-    return q ? { price: q.last_price, chg: q.net_change ?? ((q.last_price - q.ohlc.close) / q.ohlc.close * 100), dayHigh: q.ohlc.high, dayLow: q.ohlc.low } : null;
+    if (!q) return null;
+    const prevClose = q.ohlc.close;
+    const chgPct = prevClose ? ((q.last_price - prevClose) / prevClose * 100) : 0;
+    return { price: q.last_price, chg: +chgPct.toFixed(2), absChange: +(q.last_price - prevClose).toFixed(2), dayHigh: q.ohlc.high, dayLow: q.ohlc.low, prevClose };
   } catch { return null; }
 }
-
-const INTERVAL = { '1m': '1minute', '5m': '5minute', '15m': '15minute', '1h': '30minute', '1D': 'day' };
 
 async function candles(symbol, tf, n) {
   if (!accessToken) return [];
   const key = KEYMAP[symbol] || ('NSE_EQ|' + symbol);
   const iv = INTERVAL[tf] || '5minute';
-  const to = new Date(); const from = new Date(Date.now() - 5 * 86400e3);
-  const fmt = d => d.toISOString().slice(0, 10);
+  const auth = { Authorization: 'Bearer ' + accessToken };
   try {
-    const r = await fetch(BASE + '/historical-candle/' + encodeURIComponent(key) + '/' + iv + '/' + fmt(to) + '/' + fmt(from), { headers: { Authorization: 'Bearer ' + accessToken } });
-    const j = await r.json();
-    const c = (j.data && j.data.candles) || [];
-    return c.slice(0, n).reverse().map(x => ({ t: new Date(x[0]).getTime(), o: x[1], h: x[2], l: x[3], c: x[4], v: x[5] }));
+    let all = [];
+    // 1) today's intraday candles (live session)
+    const r1 = await fetch(BASE + '/historical-candle/intraday/' + encodeURIComponent(key) + '/' + iv, { headers: auth });
+    const j1 = await r1.json();
+    if (j1.data && j1.data.candles) {
+      all = j1.data.candles.map(x => ({ t: new Date(x[0]).getTime(), o: x[1], h: x[2], l: x[3], c: x[4], v: x[5] }));
+    }
+    // 2) backfill previous days if we need more
+    if (all.length < n) {
+      const to = new Date(); const from = new Date(Date.now() - 5 * 86400e3);
+      const fmt = d => d.toISOString().slice(0, 10);
+      const r2 = await fetch(BASE + '/historical-candle/' + encodeURIComponent(key) + '/' + iv + '/' + fmt(to) + '/' + fmt(from), { headers: auth });
+      const j2 = await r2.json();
+      const hist = ((j2.data && j2.data.candles) || []).map(x => ({ t: new Date(x[0]).getTime(), o: x[1], h: x[2], l: x[3], c: x[4], v: x[5] }));
+      const seen = new Set(all.map(c => c.t));
+      all = all.concat(hist.filter(c => !seen.has(c.t)));
+    }
+    // 3) merge the live quote into the forming candle so the chart moves in real time
+    const q = await quote(symbol);
+    all.sort((a, b) => a.t - b.t);
+    if (q && all.length) {
+      const last = all[all.length - 1];
+      const ivMs = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 1800000, '1D': 86400000 }[tf] || 300000;
+      const nowBucket = Math.floor(Date.now() / ivMs) * ivMs;
+      if (nowBucket > last.t) {
+        all.push({ t: nowBucket, o: q.price, h: q.price, l: q.price, c: q.price, v: 0 });
+      } else {
+        last.c = q.price;
+        last.h = Math.max(last.h, q.price);
+        last.l = Math.min(last.l, q.price);
+      }
+    }
+    return all.slice(-n);
   } catch { return []; }
 }
 

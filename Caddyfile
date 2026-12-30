@@ -5,6 +5,9 @@ bcs-algo.34-131-84-148.sslip.io {
     handle /api/* {
         reverse_proxy backend:5000
     }
+    handle /broker/callback* {
+        reverse_proxy backend:5000
+    }
     handle {
         reverse_proxy frontend:3000
     }

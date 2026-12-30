@@ -103,5 +103,17 @@ app.post('/api/journal', async (req, res) => {
   try { if (mongo) await mongo.collection('journal').insertOne(e); } catch {}
   journal = [e, ...journal].slice(0, 50); res.json(journal);
 });
+app.get('/broker/callback', (req, res) => {
+  const code = req.query.code || '';
+  const err = req.query.error || '';
+  res.send(`<!doctype html><html><body style="background:#0b0f14;color:#e6edf3;font-family:monospace;padding:40px">
+  <h2>Broker Authorization</h2>
+  ${err ? `<p style="color:#ff5c6c">Error: ${err}</p>` : `
+  <p>Copy this code and paste it into the Brokers tab - code field:</p>
+  <div style="background:#121821;border:1px solid #2ee6a8;padding:16px;font-size:18px;word-break:break-all;user-select:all">${code}</div>
+  <p style="color:#8b98a9">Then enter api_key + api_secret and click Connect &amp; validate.</p>`}
+  <p><a style="color:#4da3ff" href="https://bcs-algo.34-131-84-148.sslip.io/#/brokers">&lt;- back to BCS·ALGO</a></p>
+  </body></html>`);
+});
 
 connect().then(() => app.listen(PORT, () => console.log('bcs-algo v3 backend on :' + PORT)));

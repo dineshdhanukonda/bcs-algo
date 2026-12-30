@@ -7,13 +7,12 @@ const broker = require('./src/broker/paperBroker');
 const { runPipeline } = require('./src/agents/researchAgents');
 const { runScalping } = require('./src/agents/scalpingAgents');
 const autoTrader = require('./autoTrader');
+const feeds = require('./src/feeds/provider');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 const START = Date.now();
-
-let mongo = null, redis = null;
-let journal = [];
+let mongo = null, redis = null, journal = [];
 
 async function connect() {
   try {
@@ -22,42 +21,60 @@ async function connect() {
   } catch (e) { console.log('mongo unavailable:', e.message); }
   try {
     redis = createClient({ url: process.env.REDIS_URL || 'redis://redis:6379' });
-    redis.on('error', () => {});
-    await redis.connect(); console.log('redis connected');
+    redis.on('error', () => {}); await redis.connect(); console.log('redis connected');
   } catch (e) { console.log('redis unavailable:', e.message); }
 }
 
 app.use(express.json());
 
 app.get('/health', (req, res) => res.json({
-  status: 'ok', service: 'bcs-algo-backend', version: '2.0.0',
+  status: 'ok', service: 'bcs-algo-backend', version: '3.0.0',
   uptime: (Date.now() - START) / 1000, mongo: !!mongo, redis: !!redis,
-  paperTrading: true, time: new Date().toISOString()
+  feed: feeds.status(), paperTrading: !feeds.status().liveTrading, time: new Date().toISOString()
 }));
 
 app.get('/api/universe', (req, res) => res.json(UNIVERSE));
 
-app.get('/api/quote/:symbol', (req, res) => res.json(engine.quote(req.params.symbol)));
+app.get('/api/feed/status', (req, res) => res.json(feeds.status()));
 
-app.get('/api/candles/:symbol', (req, res) => {
+app.post('/api/broker/connect', async (req, res) => {
+  const { broker: b, credentials } = req.body;
+  const r = await feeds.connect(b, credentials || {});
+  res.json(r);
+});
+
+app.get('/api/quote/:symbol', async (req, res) => {
+  const f = feeds.getFeed();
+  if (f.live) { try { const q = await f.quote(req.params.symbol); if (q) return res.json(q); } catch {} }
+  res.json(engine.quote(req.params.symbol));
+});
+
+app.get('/api/candles/:symbol', async (req, res) => {
   const tf = req.query.tf || '5m';
-  const n = Math.min(400, parseInt(req.query.n) || 150);
+  const n = Math.min(400, parseInt(req.query.n) || 200);
+  const f = feeds.getFeed();
+  if (f.live && f.candles) { try { const c = await f.candles(req.params.symbol, tf, n); if (c?.length) return res.json({ candles: c }); } catch {} }
   const st = engine.state[req.params.symbol];
-  if (!st || !st.candles[tf]) return res.json({ candles: [] });
-  res.json({ symbol: req.params.symbol, tf, candles: st.candles[tf].slice(-n) });
+  res.json({ symbol: req.params.symbol, tf, candles: st && st.candles[tf] ? st.candles[tf].slice(-n) : [] });
 });
 
 app.get('/api/orderflow/:symbol', (req, res) => res.json(engine.orderflow(req.params.symbol)));
 
 app.post('/api/agents/research/:ticker', (req, res) => res.json(runPipeline(req.params.ticker)));
-
 app.get('/api/agents/scalping', (req, res) => res.json(runScalping()));
 
 app.get('/api/portfolio', (req, res) => res.json(broker.portfolio()));
-
 app.get('/api/orders', (req, res) => res.json(broker.account.orders.slice(0, 50)));
 
-app.post('/api/orders', (req, res) => {
+app.post('/api/orders', async (req, res) => {
+  const f = feeds.getFeed();
+  if (feeds.status().liveTrading && f.placeOrder) {
+    try {
+      const r = await f.placeOrder(req.body);
+      autoTrader.log(`LIVE ${req.body.side} ${req.body.qty} ${req.body.symbol} via ${feeds.status().provider}`);
+      return res.status(r.error ? 400 : 201).json(r);
+    } catch (e) { return res.status(500).json({ error: 'live order failed: ' + e.message }); }
+  }
   const r = broker.place(req.body);
   if (r.error) return res.status(400).json(r);
   autoTrader.log(`MANUAL ${r.order.side} ${r.order.qty} ${r.order.symbol} @ ${r.order.price}`);
@@ -65,10 +82,9 @@ app.post('/api/orders', (req, res) => {
 });
 
 app.get('/api/autotrader', (req, res) => res.json(autoTrader.status()));
-
 app.post('/api/autotrader', (req, res) => {
   autoTrader.state.enabled = !!req.body.enabled;
-  autoTrader.log(autoTrader.state.enabled ? 'ENGINE STARTED (paper mode)' : 'ENGINE STOPPED');
+  autoTrader.log(autoTrader.state.enabled ? 'ENGINE STARTED' : 'ENGINE STOPPED');
   res.json(autoTrader.status());
 });
 
@@ -76,12 +92,10 @@ app.get('/api/journal', async (req, res) => {
   try { if (mongo) return res.json(await mongo.collection('journal').find().sort({ ts: -1 }).limit(50).toArray()); } catch {}
   res.json(journal);
 });
-
 app.post('/api/journal', async (req, res) => {
   const e = { ...req.body, ts: new Date() };
   try { if (mongo) await mongo.collection('journal').insertOne(e); } catch {}
-  journal = [e, ...journal].slice(0, 50);
-  res.json(journal);
+  journal = [e, ...journal].slice(0, 50); res.json(journal);
 });
 
-connect().then(() => app.listen(PORT, () => console.log('bcs-algo backend on :' + PORT)));
+connect().then(() => app.listen(PORT, () => console.log('bcs-algo v3 backend on :' + PORT)));

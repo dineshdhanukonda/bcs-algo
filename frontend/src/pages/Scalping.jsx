@@ -36,6 +36,11 @@ export default function Scalping() {
                 <span>T1 <b style={{ color: C.green }}>{inr(a.target1)}</b></span>
                 <span>T2 <b style={{ color: C.green }}>{inr(a.target2)}</b></span>
                 <span>RR <b>{a.rr}</b></span>
+              {data && <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
+                <span style={S.badge(C.blue)}>5m trend: {data.trend5m}</span>
+                <span style={S.badge(C.amber)}>15m trend: {data.trend15m}</span>
+                <span style={S.badge(data.price ? C.green : C.red)}>NIFTY {data.price}</span>
+              </div>}
               </div>
             )}
             <div style={{ fontSize: 11, color: C.muted, marginTop: 8 }}>invalidation: {a.invalidation} · confidence {a.score}/10</div>
@@ -44,5 +49,6 @@ export default function Scalping() {
       </div>
       <div style={{ color: C.muted, fontSize: 12, marginTop: 12 }}>{data?.disclaimer}</div>
     </div>
+    
   );
 }

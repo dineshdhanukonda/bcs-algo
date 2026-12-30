@@ -3,8 +3,7 @@ import { C, S } from '../theme';
 
 const BROKERS = [
   { id: 'kite', name: 'Zerodha Kite Connect', cost: '₹2,000/mo API', fields: ['api_key', 'api_secret'], note: 'Most popular. Get key at developers.kite.trade' },
-  { id: 'upstox', name: 'Upstox API v2', cost: 'Free API', fields: ['api_key', 'api_secret', 'redirect_uri'], note: 'Free with Upstox account. developer.upstox.com' },
-  { id: 'dhan', name: 'Dhan HQ API', cost: 'Free API', fields: ['client_id', 'access_token'], note: 'Free with Dhan account. dhanhq.co' },
+  { id: 'upstox', name: 'Upstox API v2', cost: 'Free API', fields: ['access_token'], note: 'Easiest: paste a daily access token. Or use the Login button below for the full OAuth flow.', oauth: true },  { id: 'dhan', name: 'Dhan HQ API', cost: 'Free API', fields: ['client_id', 'access_token'], note: 'Free with Dhan account. dhanhq.co' },
   { id: 'fyers', name: 'Fyers API v3', cost: 'Free API', fields: ['app_id', 'secret_id'], note: 'Free with Fyers account. myapi.fyers.in' }
 ];
 
@@ -79,3 +78,20 @@ export default function BrokerConnect() {
     </div>
   );
 }
+{selected.oauth && (
+  <div style={{ marginTop: 10 }}>
+    <input placeholder="your api_key (for OAuth login)" value={form.oauth_key || ''} onChange={e => setForm({ ...form, oauth_key: e.target.value })}
+      style={{ display: 'block', width: 380, maxWidth: '100%', background: C.panel2, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: 10, fontFamily: 'inherit', marginBottom: 8 }} />
+    <button style={S.btn(false)} onClick={async () => {
+      const r = await fetch(`/api/broker/upstox/login-url?api_key=${encodeURIComponent(form.oauth_key || '')}`).then(x => x.json());
+      if (r.url) window.open(r.url, '_blank');
+    }}>Login with Upstox (get fresh token)</button>
+    <div style={{ color: C.muted, fontSize: 11.5, marginTop: 6 }}>
+      After login, Upstox redirects you with a code — copy the <b>code</b> from the URL, paste it below with api_key + api_secret, then Connect.
+    </div>
+  </div>
+)}
+{selected.oauth && (
+  <input placeholder="code from redirect URL (optional)" value={form.code || ''} onChange={e => setForm({ ...form, code: e.target.value })}
+    style={{ display: 'block', width: 380, maxWidth: '100%', background: C.panel2, color: C.text, border: `1px solid ${C.border}`, borderRadius: 8, padding: 10, fontFamily: 'inherit', marginTop: 8 }} />
+)}

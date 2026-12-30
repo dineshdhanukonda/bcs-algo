@@ -120,17 +120,27 @@ function validationAgent(ind) {
   return { name, signal: 'NO TRADE', score: Math.max(buys, sells) * 2 + 2, reason: `WAIT FOR CONFIRMATION — ${buys} BUY vs ${sells} SELL votes. Reject unclear conditions; never manufacture a trade.`, invalidation: '—' };
 }
 
+const { indicators } = require('../engine');
+
 function runScalping() {
-  const ind = indicators('NIFTY 50', '5m');
+  const ind5 = indicators('NIFTY 50', '5m');
+  const ind15 = indicators('NIFTY 50', '15m');
   const agents = [
-    structureAgent(ind), vwapEmaAgent(ind), breakoutAgent(ind),
-    momentumAgent(ind), srReversalAgent(ind), openingRangeAgent(ind), validationAgent(ind)
+    structureAgent(ind5), vwapEmaAgent(ind5), breakoutAgent(ind5),
+    momentumAgent(ind5), srReversalAgent(ind5), openingRangeAgent(ind5),
+    validationAgent(ind5)
   ];
+  // 15m trend filter: if 15m trend disagrees with a 5m signal, downgrade to NO TRADE
+  const t15 = ind15.trend;
+  agents.forEach(a => {
+    if (a.signal === 'BUY' && t15 === 'DOWN') { a.signal = 'NO TRADE'; a.reason = '[15m filter] 15-min trend is DOWN — 5m BUY signal suppressed. ' + a.reason; }
+    if (a.signal === 'SELL' && t15 === 'UP') { a.signal = 'NO TRADE'; a.reason = '[15m filter] 15-min trend is UP — 5m SELL signal suppressed. ' + a.reason; }
+  });
   return {
-    symbol: 'NIFTY 50', price: fmt(ind.price),
+    symbol: 'NIFTY 50', price: +ind5.price.toFixed(2),
+    trend5m: ind5.trend, trend15m: t15,
     agents,
-    disclaimer: 'Signals are generated from a simulated feed for education and paper trading only. Not financial advice. Real market data + broker integration required before any live use.'
+    disclaimer: 'Signals generated from the active feed (simulated until a live broker is connected). Education / paper trading unless LIVE_TRADING is enabled. Not financial advice.'
   };
 }
-
 module.exports = { runScalping };

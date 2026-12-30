@@ -43,6 +43,12 @@ app.post('/api/broker/connect', async (req, res) => {
   res.json(r);
 });
 
+app.get('/api/broker/upstox/login-url', (req, res) => {
+  const upstox = require('./src/feeds/upstox');
+  const { api_key, redirect_uri } = req.query;
+  res.json({ url: upstox.loginUrl(api_key, redirect_uri || 'https://bcs-algo.34-131-84-148.sslip.io/#/brokers') });
+});
+
 app.get('/api/quote/:symbol', async (req, res) => {
   const f = feeds.getFeed();
   if (f.live) { try { const q = await f.quote(req.params.symbol); if (q) return res.json(q); } catch {} }
